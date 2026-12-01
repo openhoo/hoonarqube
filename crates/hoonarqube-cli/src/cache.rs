@@ -951,6 +951,8 @@ fn jsts_options_value(options: &JstsAnalyzerOptions) -> serde_json::Value {
     serde_json::json!([
         options.maximum_line_length,
         options.maximum_lines_of_code,
+        options.javascript_cognitive_complexity_threshold,
+        options.typescript_cognitive_complexity_threshold,
         options.maximum_function_lines,
         &options.header_format,
         options.header_is_regular_expression,

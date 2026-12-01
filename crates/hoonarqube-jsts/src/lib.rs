@@ -170,6 +170,10 @@ pub struct AnalyzerOptions {
     pub maximum_line_length: u32,
     /// `javascript:S104` / `typescript:S104` `maximum`.
     pub maximum_lines_of_code: u32,
+    /// `javascript:S3776` `threshold`.
+    pub javascript_cognitive_complexity_threshold: u32,
+    /// `typescript:S3776` `threshold`.
+    pub typescript_cognitive_complexity_threshold: u32,
     /// `S138` `max`.
     pub maximum_function_lines: u32,
     /// `S1451` `headerFormat`; empty disables the file-header check.
@@ -204,6 +208,8 @@ impl Default for AnalyzerOptions {
         let rules = RuleOptions::default();
         Self {
             maximum_line_length: 180,
+            javascript_cognitive_complexity_threshold: 15,
+            typescript_cognitive_complexity_threshold: 15,
             maximum_lines_of_code: rules.maximum_lines_of_code,
             maximum_function_lines: rules.maximum_function_lines,
             header_format: rules.header_format,

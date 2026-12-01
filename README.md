@@ -358,7 +358,10 @@ cargo run -p xtask -- catalog coverage                         # parity audit
 `--go-header-format` (analyze only), `--csharp-header-format`, and
 `--python-require-type-hints`; each expects a literal header/format value or
 enables the stricter Python type-hint requirement, and an empty header value
-keeps the catalog-default disabled behavior.
+keeps the catalog-default disabled behavior. On `analyze`, use
+`--python-cognitive-complexity-threshold`, `--javascript-cognitive-complexity-threshold`
+or `--typescript-cognitive-complexity-threshold` to set the S3776 limit for that
+language. Each defaults to 15; only scores above the limit are reported.
 
 See [PERFORMANCE.md](PERFORMANCE.md) for measured runtime and memory changes,
 release footprint, and repeatable CLI benchmarks with exact output comparison.

@@ -76,6 +76,8 @@ enum Command {
         /// Require Python type hints for the Python analyzer rules that support this option.
         #[arg(long = "python-require-type-hints")]
         python_require_type_hints: bool,
+        #[command(flatten)]
+        cognitive_thresholds: CognitiveThresholds,
         /// Analyzer profile: `sonar-parity` (default), cumulative native
         /// profiles `recommended`/`extended`/`strict`, or isolated
         /// `github-code-quality`, or partial `community-26.11-python-core`.
@@ -129,6 +131,19 @@ enum Command {
         #[command(flatten)]
         options: FixOptions,
     },
+}
+
+#[derive(clap::Args)]
+struct CognitiveThresholds {
+    /// Maximum allowed cognitive complexity for `python:S3776` (default: 15).
+    #[arg(long = "python-cognitive-complexity-threshold")]
+    python: Option<u32>,
+    /// Maximum allowed cognitive complexity for `javascript:S3776` (default: 15).
+    #[arg(long = "javascript-cognitive-complexity-threshold")]
+    javascript: Option<u32>,
+    /// Maximum allowed cognitive complexity for `typescript:S3776` (default: 15).
+    #[arg(long = "typescript-cognitive-complexity-threshold")]
+    typescript: Option<u32>,
 }
 
 #[derive(Clone, Debug, clap::Args)]
@@ -243,6 +258,7 @@ fn main() -> ExitCode {
             go_header_format,
             csharp_header_format,
             python_require_type_hints,
+            cognitive_thresholds,
             profile,
             exclude,
             test_include,
@@ -282,6 +298,7 @@ fn main() -> ExitCode {
                 format: format.as_deref(),
                 go_header_format,
                 csharp_header_format,
+                cognitive_thresholds,
                 profile: *profile,
                 json_flag: cli.json,
                 python_require_type_hints: *python_require_type_hints,
@@ -1908,6 +1925,7 @@ fn render_project_text_report(report: &hoonarqube_ir::AnalysisReport) -> String 
 /// Options captured from the `analyze` command before execution.
 struct AnalyzeRunOptions<'a> {
     format: Option<&'a str>,
+    cognitive_thresholds: &'a CognitiveThresholds,
     go_header_format: &'a str,
     csharp_header_format: &'a str,
     profile: RuleProfile,
@@ -1936,13 +1954,7 @@ fn run_analyze(
         return ExitCode::from(2);
     }
 
-    let options = analyze_options(
-        catalog,
-        run_options.profile,
-        run_options.go_header_format,
-        run_options.csharp_header_format,
-        run_options.python_require_type_hints,
-    );
+    let options = analyze_options(catalog, run_options);
     let mut warnings = Vec::new();
     let report = match analyze::analyze_project_paths(
         paths,
@@ -1986,16 +1998,22 @@ fn run_analyze(
 
 fn analyze_options(
     catalog: &Catalog,
-    profile: RuleProfile,
-    go_header_format: &str,
-    csharp_header_format: &str,
-    python_require_type_hints: bool,
+    run: &AnalyzeRunOptions<'_>,
 ) -> analyze::AnalyzerOptionsBundle {
     let mut options = analyze::analyzer_options_bundle(catalog);
-    options.profile = profile;
-    options.python.require_type_hints = python_require_type_hints;
-    options.go.header_format = go_header_format.to_string();
-    options.csharp.header_format = csharp_header_format.to_string();
+    options.profile = run.profile;
+    options.python.require_type_hints = run.python_require_type_hints;
+    options.go.header_format = run.go_header_format.to_string();
+    options.csharp.header_format = run.csharp_header_format.to_string();
+    if let Some(limit) = run.cognitive_thresholds.python {
+        options.python.maximum_cognitive_complexity = limit;
+    }
+    if let Some(limit) = run.cognitive_thresholds.javascript {
+        options.jsts.javascript_cognitive_complexity_threshold = limit;
+    }
+    if let Some(limit) = run.cognitive_thresholds.typescript {
+        options.jsts.typescript_cognitive_complexity_threshold = limit;
+    }
     options
 }
 
