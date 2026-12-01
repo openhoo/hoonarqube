@@ -320,6 +320,7 @@ impl ComplexityWalker {
 /// unit is measured on entry; nested units are measured separately when the
 /// descent reaches them.
 pub(crate) struct FunctionMetricsCollector<'index> {
+    pub(crate) cognitive_complexity_threshold: u32,
     pub(crate) tokens: &'index [oxc_parser::Token],
     pub(crate) property_function_anchor: Option<Span>,
     pub(crate) sink: IssueSink<'index>,

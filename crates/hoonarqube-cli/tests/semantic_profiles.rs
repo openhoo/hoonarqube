@@ -285,3 +285,64 @@ fn python_context_keeps_native_findings_and_caller_paths() {
     );
     assert!(native_findings(&fixture.analyze("sonar-parity", &context)).is_empty());
 }
+
+#[test]
+fn s3776_uses_each_language_threshold_on_cached_mixed_sources() {
+    let fixture = Fixture::new();
+    for score in [15, 16] {
+        let branches = "  if (x) { x--; }\n".repeat(score);
+        for ext in ["js", "ts"] {
+            fixture.write(
+                &format!("src/f{score}.{ext}"),
+                &format!("function f(x) {{\n{branches}}}\n"),
+            );
+        }
+        let branches = "    if x:\n        x -= 1\n".repeat(score);
+        fixture.write(
+            &format!("src/f{score}.py"),
+            &format!("def f(x):\n{branches}"),
+        );
+    }
+
+    let check = |args: &[&str], limits: [usize; 3]| {
+        let report = fixture.analyze("strict", args);
+        let files = report["files"].as_array().unwrap();
+        assert_eq!(files.len(), 6);
+        for ((lang, ext), limit) in [("python", "py"), ("javascript", "js"), ("typescript", "ts")]
+            .into_iter()
+            .zip(limits)
+        {
+            for score in [15, 16] {
+                let path = format!("src/f{score}.{ext}");
+                let file = files.iter().find(|f| f["path"] == path).unwrap();
+                let messages: Vec<_> = file["issues"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|i| i["rule_key"] == format!("{lang}:S3776"))
+                    .map(|i| i["message"].as_str().unwrap())
+                    .collect();
+                let expected = (score > limit).then(|| format!("Refactor this function to reduce its Cognitive Complexity from {score} to the {limit} allowed."));
+                assert_eq!(messages, expected.as_slice(), "{path}");
+            }
+        }
+    };
+    let mut args = vec!["--cache-dir", "cache"];
+    check(&args, [15, 15, 15]);
+    assert!(
+        fixture
+            .0
+            .join("cache/.hoonarqube-cache-v1")
+            .read_dir()
+            .unwrap()
+            .next()
+            .is_some()
+    );
+    // Change one option at a time: an omitted cache-key component must fail.
+    args.extend(["--typescript-cognitive-complexity-threshold", "16"]);
+    check(&args, [15, 15, 16]);
+    args.extend(["--javascript-cognitive-complexity-threshold", "14"]);
+    check(&args, [15, 14, 16]);
+    args.extend(["--python-cognitive-complexity-threshold", "14"]);
+    check(&args, [14, 14, 16]);
+}

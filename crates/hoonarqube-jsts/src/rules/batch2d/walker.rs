@@ -19,44 +19,40 @@ use oxc_ast_visit::Visit;
 /// `S3498`, `S3499`, `S3513`, `S3514`, `S3523`, `S4158`,
 /// `S6582`), and the `S6594` match-call pass with regex-constant
 /// resolution.
-fn check_batch2d_rules(
-    program: &oxc_ast::ast::Program<'_>,
-    source: &str,
-    index: &LineIndex,
-    language: JstsLanguage,
-    path: &std::path::Path,
-    semantic: Option<&oxc_semantic::Semantic<'_>>,
-    tokens: &[oxc_parser::Token],
-) -> Vec<Issue> {
-    let mut issues = check_function_metrics(program, index, language, tokens);
+pub(crate) fn run(ctx: &AnalysisContext) -> Vec<Issue> {
+    let (program, source, index, language) = (ctx.program, ctx.source, ctx.index, ctx.language);
+    let mut issues = check_function_metrics(ctx);
     issues.extend(check_class_accessors(program, index, language));
     issues.extend(check_keyword_placement(program, source, index, language));
     issues.extend(check_promise_flows(program, index, language));
-    issues.extend(check_duplications(program, index, language, semantic));
+    issues.extend(check_duplications(program, index, language, ctx.semantic));
     issues.extend(check_es_idioms(program, source, index, language));
     issues.extend(check_s6594_match_calls(
-        program, index, language, path, semantic,
+        program,
+        index,
+        language,
+        ctx.path,
+        ctx.semantic,
     ));
     issues
 }
 
-fn check_function_metrics(
-    program: &oxc_ast::ast::Program<'_>,
-    index: &LineIndex,
-    language: JstsLanguage,
-    tokens: &[oxc_parser::Token],
-) -> Vec<Issue> {
+fn check_function_metrics(ctx: &AnalysisContext) -> Vec<Issue> {
     let mut collector = FunctionMetricsCollector {
+        cognitive_complexity_threshold: match ctx.language {
+            JstsLanguage::JavaScript => ctx.options.javascript_cognitive_complexity_threshold,
+            JstsLanguage::TypeScript => ctx.options.typescript_cognitive_complexity_threshold,
+        },
         sink: IssueSink {
-            index,
-            language,
+            index: ctx.index,
+            language: ctx.language,
             issues: Vec::new(),
         },
-        array_call_spans: collect_s3796_call_spans(program),
-        tokens,
+        array_call_spans: collect_s3796_call_spans(ctx.program),
+        tokens: ctx.tokens,
         property_function_anchor: None,
     };
-    collector.visit_program(program);
+    collector.visit_program(ctx.program);
     collector.sink.issues
 }
 
@@ -130,18 +126,6 @@ fn check_duplications(
     };
     collector.visit_program(program);
     collector.sink.issues
-}
-
-pub(crate) fn run(ctx: &AnalysisContext) -> Vec<Issue> {
-    check_batch2d_rules(
-        ctx.program,
-        ctx.source,
-        ctx.index,
-        ctx.language,
-        ctx.path,
-        ctx.semantic,
-        ctx.tokens,
-    )
 }
 
 #[cfg(test)]
